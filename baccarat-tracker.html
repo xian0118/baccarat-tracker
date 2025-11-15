@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <title>百家樂計算 + 紀錄器</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      padding: 16px;
+      max-width: 700px;
+      margin: 0 auto;
+      line-height: 1.6;
+    }
+    h1 {
+      font-size: 1.4rem;
+      margin-bottom: 0.5rem;
+    }
+    h2 {
+      font-size: 1.1rem;
+      margin: 0 0 8px;
+    }
+    .card {
+      border: 1px solid #ddd;
+      border-radius: 8px;
+      padding: 12px 14px;
+      margin-bottom: 16px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.04);
+      background: #fff;
+    }
+    label {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 0.9rem;
+    }
+    input[type="number"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid #ccc;
+      box-sizing: border-box;
+      font-size: 1rem;
+      margin-bottom: 8px;
+    }
+    .bet-types {
+      display: flex;
+      gap: 12px;
+      margin: 6px 0 10px;
+      flex-wrap: wrap;
+    }
+    .bet-types label {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      margin-bottom: 0;
+    }
+    button {
+      padding: 8px 12px;
+      font-size: 0.95rem;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-primary {
+      background: #007aff;
+      color: white;
+      width: 100%;
+      margin-top: 4px;
+    }
+    .btn-record {
+      background: #f0f0f0;
+    }
+    .btn-danger {
+      background: #ff3b30;
+      color: #fff;
+    }
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .muted {
+      color: #777;
+      font-size: 0.85rem;
+    }
+    .result-row {
+      display: flex;
+      justify-content: space-between;
+      margin: 4px 0;
+      font-size: 0.95rem;
+    }
+    .result-label {
+      color: #555;
+    }
+    .result-value {
+      font-weight: 600;
+    }
+    .danger {
+      color: #c0392b;
+      font-weight: 600;
+    }
+    .good {
+      color: #27ae60;
+      font-weight: 600;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+      margin-top: 8px;
+    }
+    th, td {
+      border: 1px solid #eee;
+      padding: 4px 6px;
+      text-align: center;
+      white-space: nowrap;
+    }
+    th {
+      background: #fafafa;
+    }
+    .text-right {
+      text-align: right;
+    }
+  </style>
+</head>
+<body>
+  <h1>百家樂賠率 / 期望值 + 紀錄器</h1>
+  <p class="muted">
+    依照標準 8 副牌百家樂機率計算。莊贏抽 5% 抽水，和局 8 賠 1。<br>
+    只用來了解機率與紀錄輸贏，無法消除莊家優勢，請務必控管風險。
+  </p>
+
+  <!-- 計算區 -->
+  <div class="card">
+    <h2>1️⃣ 計算這一把的機率與期望值</h2>
+
+    <label>下注金額</label>
+    <input type="number" id="betAmount" min="0" step="1" placeholder="例如：100" />
+
+    <label>下注類型</label>
+    <div class="bet-types">
+      <label><input type="radio" name="betType" value="banker" checked> 莊</label>
+      <label><input type="radio" name="betType" value="player"> 閒</label>
+      <label><input type="radio" name="betType" value="tie"> 和</label>
+    </div>
+
+    <button class="btn-primary" onclick="calculate()">計算</button>
+
+    <p class="muted">
+      建議流程：先選注型與金額 → 按「計算」 → 實際開獎後再用下面的「紀錄結果」按鈕記錄。
+    </p>
+  </div>
+
+  <!-- 單局結果顯示 -->
+  <div id="result" class="card" style="display:none;">
+    <h2>2️⃣ 這一把的理論結果</h2>
+    <div id="betTypeText" class="muted"></div>
+    <hr>
+
+    <div class="result-row">
+      <div class="result-label">勝率</div>
+      <div class="result-value" id="winProb"></div>
+    </div>
+    <div class="result-row">
+      <div class="result-label">和局機率</div>
+      <div class="result-value" id="tieProb"></div>
+    </div>
+    <div class="result-row">
+      <div class="result-label">輸掉機率</div>
+      <div class="result-value" id="loseProb"></div>
+    </div>
+
+    <hr>
+
+    <div class="result-row">
+      <div class="result-label">贏一把淨賺</div>
+      <div class="result-value" id="winPayout"></div>
+    </div>
+    <div class="result-row">
+      <div class="result-label">輸一把虧損</div>
+      <div class="result-value" id="loseAmount"></div>
+    </div>
+
+    <hr>
+
+    <div class="result-row">
+      <div class="result-label">這一把的期望獲利</div>
+      <div class="result-value" id="evAmount"></div>
+    </div>
+    <div class="result-row">
+      <div class="result-label">莊家優勢（長期平均）</div>
+      <div class="result-value danger" id="houseEdge"></div>
+    </div>
+
+    <p class="muted">
+      期望值為長期平均每局輸贏，例如 -1.06% 代表平均每押 100 元，大約會虧 1.06 元。
+    </p>
+  </div>
+
+  <!-- 紀錄區 -->
+  <div class="card">
+    <h2>3️⃣ 實際結果紀錄</h2>
+    <p class="muted">
+      先用上面設定好本局的下注金額與類型並按「計算」，<br>
+      開獎後再按下面對應的結果按鈕，會自動幫你算本局輸贏與累計。
+    </p>
+
+    <div class="btn-group">
+      <button class="btn-record" onclick="recordResult('bankerWin')">本局結果：莊贏</button>
+      <button class="btn-record" onclick="recordResult('playerWin')">本局結果：閒贏</button>
+      <button class="btn-record" onclick="recordResult('tie')">本局結果：和局</button>
+      <button class="btn-danger" onclick="resetHistory()">清除全部紀錄</button>
+    </div>
+
+    <div style="margin-top:10px;">
+      <div class="result-row">
+        <div class="result-label">總局數</div>
+        <div class="result-value" id="statTotalHands">0</div>
+      </div>
+      <div class="result-row">
+        <div class="result-label">總損益</div>
+        <div class="result-value" id="statTotalProfit">0.00</div>
+      </div>
+      <div class="result-row">
+        <div class="result-label">勝率（以本局損益 &gt; 0 計）</div>
+        <div class="result-value" id="statWinRate">0.00%</div>
+      </div>
+    </div>
+
+    <div id="historyWrapper" style="margin-top:10px; max-height:260px; overflow:auto; display:none;">
+      <table>
+        <thead>
+          <tr>
+            <th>局</th>
+            <th>下注</th>
+            <th>金額</th>
+            <th>開獎</th>
+            <th>本局損益</th>
+            <th>累計</th>
+          </tr>
+        </thead>
+        <tbody id="historyBody"></tbody>
+      </table>
+    </div>
+
+  </div>
+
+  <script>
+    // 標準 8 副牌百家樂的機率（約略值）
+    const PROBS = {
+      bankerWin: 0.458597,
+      playerWin: 0.446247,
+      tie: 0.095156
+    };
+
+    // 已知的莊家優勢（house edge）%
+    const HOUSE_EDGE = {
+      banker: 1.06,   // 百分比
+      player: 1.24,
+      tie: 14.36      // 以 8 賠 1 的和局為例
+    };
+
+    // 用來紀錄歷史
+    let history = [];
+    let cumulativeProfit = 0;
+
+    // 紀錄最近一次計算的下注資料，提供給紀錄區使用
+    let lastBetInfo = null; // { amount, type }
+
+    function formatPercent(p) {
+      return (p * 100).toFixed(2) + '%';
+    }
+
+    function formatMoney(x) {
+      return x.toFixed(2);
+    }
+
+    function calculate() {
+      const betAmount = parseFloat(document.getElementById('betAmount').value) || 0;
+      const betType = document.querySelector('input[name="betType"]:checked').value;
+
+      if (betAmount <= 0) {
+        alert('請先輸入下注金額（必須大於 0）');
+        return;
+      }
+
+      // 將這次下注記錄起來，給紀錄功能用
+      lastBetInfo = {
+        amount: betAmount,
+        type: betType
+      };
+
+      let winProb, tieProb, loseProb;
+      let winPayoutPerUnit; // 贏一單位淨賺多少
+      let houseEdge;
+      let betTypeText;
+
+      if (betType === 'banker') {
+        winProb = PROBS.bankerWin;
+        tieProb = PROBS.tie;
+        // 押莊遇到和局通常是退注（不輸不贏）
+        loseProb = PROBS.playerWin;
+        // 莊贏 0.95 倍（5% 抽水）
+        winPayoutPerUnit = 0.95;
+        houseEdge = HOUSE_EDGE.banker;
+        betTypeText = '你選擇下注：莊（Banker）';
+      } else if (betType === 'player') {
+        winProb = PROBS.playerWin;
+        tieProb = PROBS.tie;
+        loseProb = PROBS.bankerWin;
+        // 閒贏 1 倍
+        winPayoutPerUnit = 1.0;
+        houseEdge = HOUSE_EDGE.player;
+        betTypeText = '你選擇下注：閒（Player）';
+      } else { // tie
+        winProb = PROBS.tie;
+        tieProb = PROBS.tie; // 這裡就是贏的機率
+        loseProb = 1 - PROBS.tie;
+        // 和局 8 賠 1
+        winPayoutPerUnit = 8.0;
+        houseEdge = HOUSE_EDGE.tie;
+        betTypeText = '你選擇下注：和（Tie）';
+      }
+
+      // 期望值計算
+      let evPerUnit;
+      if (betType === 'banker') {
+        evPerUnit = winProb * winPayoutPerUnit - loseProb * 1;
+      } else if (betType === 'player') {
+        evPerUnit = winProb * winPayoutPerUnit - loseProb * 1;
+      } else { // tie
+        evPerUnit = winProb * winPayoutPerUnit - loseProb * 1;
+      }
+
+      const evTotal = evPerUnit * betAmount; // 這一把的期望獲利（可能是負的）
+      const winPayout = winPayoutPerUnit * betAmount;
+      const loseAmount = betAmount;
+
+      document.getElementById('betTypeText').textContent = betTypeText;
+      document.getElementById('winProb').textContent = formatPercent(winProb);
+      document.getElementById('tieProb').textContent = formatPercent(tieProb);
+      document.getElementById('loseProb').textContent = formatPercent(loseProb);
+
+      document.getElementById('winPayout').textContent = '+' + formatMoney(winPayout);
+      document.getElementById('loseAmount').textContent = '-' + formatMoney(loseAmount);
+
+      const evEl = document.getElementById('evAmount');
+      const houseEl = document.getElementById('houseEdge');
+
+      const evPercent = evPerUnit * 100; // 每 1 單位下注的期望%
+      const evText = (evTotal >= 0 ? '+' : '') + formatMoney(evTotal) + '（約 ' +
+                     (evPercent >= 0 ? '+' : '') + evPercent.toFixed(2) + '%）';
+
+      evEl.textContent = evText;
+      houseEl.textContent = '-' + houseEdge.toFixed(2) + '%';
+
+      document.getElementById('result').style.display = 'block';
+    }
+
+    // 實際結果紀錄
+    function recordResult(outcome) {
+      if (!lastBetInfo) {
+        alert('請先在上面輸入金額與注型，按「計算」後再紀錄結果。');
+        return;
+      }
+
+      const amount = lastBetInfo.amount;
+      const betType = lastBetInfo.type;
+
+      // outcome: 'bankerWin' | 'playerWin' | 'tie'
+      let profit = 0;
+      let outcomeText = '';
+
+      if (outcome === 'bankerWin') {
+        outcomeText = '莊';
+        if (betType === 'banker') {
+          profit = amount * 0.95;  // 押莊且莊贏
+        } else if (betType === 'player' || betType === 'tie') {
+          profit = -amount;        // 押錯就輸本金
+        }
+      } else if (outcome === 'playerWin') {
+        outcomeText = '閒';
+        if (betType === 'player') {
+          profit = amount * 1.0;   // 押閒且閒贏
+        } else if (betType === 'banker' || betType === 'tie') {
+          profit = -amount;
+        }
+      } else if (outcome === 'tie') {
+        outcomeText = '和';
+        if (betType === 'tie') {
+          profit = amount * 8.0;   // 押和且真的和
+        } else {
+          profit = 0;              // 押莊/閒遇和，通常退注不輸不贏
+        }
+      }
+
+      cumulativeProfit += profit;
+
+      const record = {
+        hand: history.length + 1,
+        betType: betType,
+        amount: amount,
+        outcome: outcomeText,
+        profit: profit,
+        cumulative: cumulativeProfit
+      };
+
+      history.push(record);
+      renderHistory();
+      renderStats();
+    }
+
+    function renderHistory() {
+      const body = document.getElementById('historyBody');
+      body.innerHTML = '';
+
+      history.forEach(r => {
+        const tr = document.createElement('tr');
+
+        const tdHand = document.createElement('td');
+        tdHand.textContent = r.hand;
+
+        const tdBet = document.createElement('td');
+        tdBet.textContent = betTypeToText(r.betType);
+
+        const tdAmount = document.createElement('td');
+        tdAmount.textContent = r.amount;
+
+        const tdOutcome = document.createElement('td');
+        tdOutcome.textContent = r.outcome;
+
+        const tdProfit = document.createElement('td');
+        tdProfit.textContent = (r.profit >= 0 ? '+' : '') + formatMoney(r.profit);
+
+        const tdCum = document.createElement('td');
+        tdCum.textContent = (r.cumulative >= 0 ? '+' : '') + formatMoney(r.cumulative);
+
+        tr.appendChild(tdHand);
+        tr.appendChild(tdBet);
+        tr.appendChild(tdAmount);
+        tr.appendChild(tdOutcome);
+        tr.appendChild(tdProfit);
+        tr.appendChild(tdCum);
+
+        body.appendChild(tr);
+      });
+
+      document.getElementById('historyWrapper').style.display =
+        history.length > 0 ? 'block' : 'none';
+    }
+
+    function betTypeToText(type) {
+      if (type === 'banker') return '莊';
+      if (type === 'player') return '閒';
+      if (type === 'tie') return '和';
+      return '';
+    }
+
+    function renderStats() {
+      const totalHands = history.length;
+      let wins = 0;
+      history.forEach(r => {
+        if (r.profit > 0) wins++;
+      });
+
+      const winRate = totalHands > 0 ? (wins / totalHands) : 0;
+
+      document.getElementById('statTotalHands').textContent = totalHands;
+      document.getElementById('statTotalProfit').textContent =
+        (cumulativeProfit >= 0 ? '+' : '') + formatMoney(cumulativeProfit);
+      document.getElementById('statWinRate').textContent = (winRate * 100).toFixed(2) + '%';
+    }
+
+    function resetHistory() {
+      if (!confirm('確定要清除全部紀錄嗎？')) return;
+      history = [];
+      cumulativeProfit = 0;
+      renderHistory();
+      renderStats();
+    }
+  </script>
+</body>
+</html>
